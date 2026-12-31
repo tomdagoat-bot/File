@@ -105,8 +105,6 @@ return {
 		const Path = RealPath(file, Folder)
 
 		if not isfile(Path) then
-			warn('File ' .. Path .. " Doesn't Exist!")
-
 			return
 		end
 
