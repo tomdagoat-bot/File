@@ -1,0 +1,159 @@
+const RunService = game:GetService('RunService')
+const Players = game:GetService('Players')
+
+const Player = Players.LocalPlayer
+
+if not
+	(isfolder and makefolder and readfile and writefile and delfile and getcustomasset)
+	and not RunService:IsStudio() then
+	
+	Player:Kick('Executor Doesnt Support File System')
+	return
+end
+
+const function isfile(Name, Folder)
+	if typeof(Name) ~= 'string' or Name == '' then
+		error('Please Provide The Name Of The File', 2)
+	end
+
+	if not Folder or Folder == '' then
+		return Name
+	end
+
+	return Folder:gsub('/+$', '') .. '/' .. Name
+end
+
+const function folder(Folder)
+	if not Folder or Folder == '' or isfolder(Folder) then
+		return
+	end
+
+	local Current = ''
+
+	for Part in Folder:gmatch('[^/]+') do
+		Current = Current == '' and Part or Current .. '/' .. Part
+
+		if not isfolder(Current) then
+			makefolder(Current)
+		end
+	end
+end
+
+return {
+	Load = function(URL, file, Parent, Folder)
+		const Path = isfile(file, Folder)
+
+		if not isfile(Path) then
+			if typeof(URL) ~= 'string' or URL == '' then
+				error('Please Provide A Valid URL', 2)
+			end
+
+			folder(Folder)
+
+			const Request_URL = URL:gsub('/+$', '') .. '/' .. file:gsub('^/+', '')
+			const Success, Data = pcall(function()
+				return game:HttpGet(Request_URL)
+			end)
+
+			if not Success then
+				error('Failed To Download File: ' .. URL, 2)
+			end
+
+			if type(Data) ~= 'string' or Data == '' then
+				error('Downloaded File Is Empty Or Invalid', 2)
+			end
+
+			const Write_Success, Write_Error = pcall(function()
+				writefile(Path, Data)
+			end)
+
+			if not Write_Success then
+				error('Failed To Write File: ' .. tostring(Write_Error), 2)
+			end
+		end
+		
+		const Asset_Success, Asset = pcall(function()
+			return getcustomasset(Path)
+		end)
+
+		if not Asset_Success then
+			error('Failed To Load Custom Asset: ' .. tostring(Asset), 2)
+		end
+
+		const Object_Success, Objects = pcall(function()
+			return game:GetObjects(Asset)
+		end)
+
+		if not Object_Success then
+			error('Failed To Get Objects: ' .. tostring(Objects), 2)
+		end
+
+		if #Objects == 0 then
+			error('The Asset Did Not Return Any Objects', 2)
+		end
+
+		if Parent then
+			for _, v in ipairs(Objects) do
+				v.Parent = Parent
+			end
+		end
+
+		return #Objects == 1 and Objects[1] or Objects
+	end,
+	
+	Read = function(file, Folder)
+		const Path = isfile(file, Folder)
+
+		if not isfile(Path) then
+			warn('File ' .. Path .. " Doesn't Exist!")
+
+			return
+		end
+
+		return readfile(Path)
+	end,
+
+	Write = function(Data, file, Folder, Only_Folder)
+		if Only_Folder then
+			if not Folder or Folder == '' then
+				error('Please Provide A Folder', 2)
+			end
+
+			folder(Folder)
+
+			return
+		end
+
+		const Path = isfile(file, Folder)
+
+		if Folder and Folder ~= '' then
+			folder(Folder)
+		end
+
+		if typeof(Data) ~= 'string' then
+			error('Data Must Be A String', 2)
+		end
+
+		writefile(Path, Data)
+	end,
+
+	Remove = function(file, Folder, Remove_Folder)
+		if Remove_Folder then
+			if not Folder or Folder == '' then
+				error('Please Provide A Folder', 2)
+			end
+
+			if isfolder(Folder) then
+				delfolder(Folder)
+			end
+
+			return
+		end
+
+		const Path = isfile(file, Folder)
+
+		if isfile(Path) then
+			delfile(Path)
+		end
+	end,
+}
