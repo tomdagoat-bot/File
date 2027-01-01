@@ -1,157 +1,203 @@
-const RunService = game:GetService('RunService')
-const Players = game:GetService('Players')
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
 
-const Player = Players.LocalPlayer
+if not getgenv then
+	getgenv = function() : {[any] : any & any}
+		return shared
+	end
+end
 
-if not
-	(isfolder and makefolder and readfile and writefile and delfile and getcustomasset and delfolder)
-	and not RunService:IsStudio() then
+if not httpget then
+	httpget = function(Url : string) : string
+		return game:HttpGet(Url)
+	end
+end
+
+if not getobjects then
+	getobjects = function(Asset : string) : {Instance?}
+		return game:GetObjects(Asset)
+	end
+end
+
+-- [[ For Studio: Remove Later ]] --
+
+export type Rbxm_Config = {
+	path : string,
+	Link : string,
+	Parent : Instance?,
+}
+
+export type Write_Config = {
+	path : string,
+	content : string,
+}
+
+-- [[ Helpers Grrrr 67 ]] --
+
+const function Path(path : string) : string
+	return path:gsub('\\', '/'):gsub('^/+', ''):gsub('/+$', '')
+end
+
+const function Url(Link : string?) : boolean
+	if type(Link) ~= 'string' then
+		return false
+	end
 	
-	Player:Kick('Executor Doesnt Support File System')
-	return
+	return Link:match('^https?://[%w%-._~:/?#%[%]@!$&\'()*+,;=]+') ~= nil
 end
 
-const function RealPath(Name, Folder)
-	if typeof(Name) ~= 'string' or Name == '' then
-		error('Please Provide The Name Of The File', 2)
+-- [[ FileSystem ]] --
+
+const MakeFolder = function(path : string)
+	assert(path,'Folder Path For FileSystem.makefolder Is Missing')
+	
+	const Parts = {}
+	
+	local folder = ''
+	path = Path(path)
+
+	for Part in path:gmatch('[^/]+') do
+		table.insert(Parts, Part)
 	end
 
-	if not Folder or Folder == '' then
-		return Name
-	end
+	for Order = 1, #Parts do
+		folder = (folder == '') and Parts[Order] or (`{folder}/{Parts[Order]}`)
 
-	return Folder:gsub('/+$', '') .. '/' .. Name
+		if not isfolder(folder) then
+			makefolder(folder)
+		end
+	end
 end
 
-const function folder(Folder)
-	if not Folder or Folder == '' or isfolder(Folder) then
+const WriteFile = function(Config : Write_Config)
+	local path = Config.path
+	assert(path,'File Path For FileSystem.writefile Is Missing')
+	
+	path = Path(path)
+	
+	if const folder = path:match('^(.+)/[^/]+$') then
+		MakeFolder(folder)
+	end
+	
+	writefile(path,Config.content)
+end
+
+const ReadFile = function(path : string) : string?
+	assert(path,'File Path For FileSystem.readfile Is Missing')
+	
+	if isfile(path) then
+		return readfile(path)
+	else
+		warn(`{path} Doesn't Exist`)
+	end
+end
+
+const function EE(path : string) -- Extension Exists	
+	path = path:match('[^/]+$') or path
+	return path:match('%.[^%.]+$') ~= nil
+end
+
+const Env = getgenv()
+Env.Modules = Env.Modules or {}
+
+const Require = function(path : string,Link : string) : {any}?
+	assert(path,'File Path For FileSystem.Require Is Missing')
+	path = Path(path)
+	
+	if not EE(path) then
+		warn(`Don't Forget The File Extension! (.luau)`)
+		path = `{path}.luau`
+	end
+	
+	if const Module = Env.Modules[path] then
+		return Module
+	end
+	
+	local Data = isfile(path) and readfile(path) or nil
+	
+	if Data == nil or Data == '' then -- i usually do (if not Data then) but it doesn't work in dis case :(
+		assert(Link,'Module Raw Link / Data Is Missing')
+		
+		const Website = Url(Link)
+		
+		Data = Website and httpget(Link) or Link
+		assert(Data and Data ~= '',`Failed To Get Data {Website and `From {Link}` or ''}`)
+		
+		WriteFile({
+			path = path,
+			content = Data
+		})
+	end
+	
+	const Loaded, Error = loadstring(Data)
+	
+	if Loaded then
+		const Module = Loaded()
+		Env.Modules[path] = Module
+		
+		return Module
+	else
+		warn(`Error Loading {path}:\n\n{Error}`)
+	end
+end
+
+const Rbxm = function(Config : Rbxm_Config) : {Instance?}
+	local path = Config.path
+	assert(path,'File Path For FileSystem.Rbxm Is Missing')
+	
+	path = Path(path)
+	
+	if not EE(path) then
+		warn(`Don't Forget The File Extension! (.rbxm)`)
+		path = `{path}.rbxm`
+	end
+
+	if not isfile(path) then
+		const Link = Config.Link
+		assert(Link,'Module Raw Link / Data Is Missing')
+
+		const Website = Url(Link)
+
+		const Data = Website and httpget(Link) or Link
+		assert(Data and Data ~= '',`Failed To Get Data {Website and `From {Link}` or ''}`)
+		
+		WriteFile({
+			path = path,
+			content = Data
+		})
+	end
+
+	const Objects = getobjects(getcustomasset(path))
+
+	if #Objects <= 0 then
+		warn(`Couldn't Load Rbxm {path}\nYour File Could Be Broken`)
+		delfile(path)
+		
 		return
 	end
 
-	local Current = ''
+	const One = #Objects == 1
 
-	for Part in Folder:gmatch('[^/]+') do
-		Current = Current == '' and Part or Current .. '/' .. Part
-
-		if not isfolder(Current) then
-			makefolder(Current)
+	if const Daddy = Config.Parent then
+		for _, Object in ipairs(Objects) do
+			Object.Parent = Daddy
 		end
 	end
+
+	return One and Objects[1] or Objects
 end
 
 return {
-	Load = function(URL, file, Parent, Folder)
-		const Path = RealPath(file, Folder)
-
-		if not isfile(Path) then
-			if typeof(URL) ~= 'string' or URL == '' then
-				error('Please Provide A Valid URL', 2)
-			end
-
-			folder(Folder)
-
-			const Request_URL = URL:gsub('/+$', '') .. '/' .. file:gsub('^/+', '')
-			const Success, Data = pcall(function()
-				return game:HttpGet(Request_URL)
-			end)
-
-			if not Success then
-				error('Failed To Download File: ' .. URL, 2)
-			end
-
-			if type(Data) ~= 'string' or Data == '' then
-				error('Downloaded File Is Empty Or Invalid', 2)
-			end
-
-			const Write_Success, Write_Error = pcall(function()
-				writefile(Path, Data)
-			end)
-
-			if not Write_Success then
-				error('Failed To Write File: ' .. tostring(Write_Error), 2)
-			end
-		end
-		
-		const Asset_Success, Asset = pcall(function()
-			return getcustomasset(Path)
-		end)
-
-		if not Asset_Success then
-			error('Failed To Load Custom Asset: ' .. tostring(Asset), 2)
-		end
-
-		const Object_Success, Objects = pcall(function()
-			return game:GetObjects(Asset)
-		end)
-
-		if not Object_Success then
-			error('Failed To Get Objects: ' .. tostring(Objects), 2)
-		end
-
-		if #Objects == 0 then
-			error('The Asset Did Not Return Any Objects', 2)
-		end
-
-		if Parent then
-			for _, v in ipairs(Objects) do
-				v.Parent = Parent
-			end
-		end
-
-		return #Objects == 1 and Objects[1] or Objects
-	end,
+	writefile = WriteFile,
+	makefolder = MakeFolder,
 	
-	Read = function(file, Folder)
-		const Path = RealPath(file, Folder)
-
-		if not isfile(Path) then
-			return
-		end
-
-		return readfile(Path)
-	end,
-
-	Write = function(Data, file, Folder, Only_Folder)
-		if Only_Folder then
-			if not Folder or Folder == '' then
-				error('Please Provide A Folder', 2)
-			end
-
-			folder(Folder)
-
-			return
-		end
-
-		const Path = RealPath(file, Folder)
-
-		if Folder and Folder ~= '' then
-			folder(Folder)
-		end
-
-		if typeof(Data) ~= 'string' then
-			error('Data Must Be A String', 2)
-		end
-
-		writefile(Path, Data)
-	end,
-
-	Remove = function(file, Folder, Remove_Folder)
-		if Remove_Folder then
-			if not Folder or Folder == '' then
-				error('Please Provide A Folder', 2)
-			end
-
-			if isfolder(Folder) then
-				delfolder(Folder)
-			end
-
-			return
-		end
-
-		const Path = RealPath(file, Folder)
-
-		if isfile(Path) then
-			delfile(Path)
-		end
-	end,
+	delfile = delfile,
+	delfolder = delfolder,
+	
+	readfile = ReadFile,
+	
+	require = Require,
+	
+	rbxm = Rbxm,
 }
