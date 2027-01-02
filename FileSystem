@@ -14,12 +14,6 @@ if not httpget then
 	end
 end
 
-if not GetObjects then
-	GetObjects = function(Asset : string) : {Instance?}
-		return game:GetObjects(Asset)
-	end
-end
-
 -- [[ For Studio: Remove Later ]] --
 
 export type Rbxm_Config = {
@@ -170,7 +164,7 @@ const Rbxm = function(Config : Rbxm_Config) : {Instance?}
 		})
 	end
 
-	const Objects = GetObjects(getcustomasset(path))
+	const Objects = game:GetObjects(getcustomasset(path))
 
 	if #Objects <= 0 then
 		warn(`Couldn't Load Rbxm {path}\nYour File Could Be Broken`)
