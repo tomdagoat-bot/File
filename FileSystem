@@ -188,6 +188,8 @@ const Rbxm = function(Config : Rbxm_Config) : {Instance?}
 	return One and Objects[1] or Objects
 end
 
+getgenv().Require = Require
+
 return {
 	writefile = WriteFile,
 	makefolder = MakeFolder,
