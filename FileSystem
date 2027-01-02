@@ -14,8 +14,8 @@ if not httpget then
 	end
 end
 
-if not getobjects then
-	getobjects = function(Asset : string) : {Instance?}
+if not GetObjects then
+	GetObjects = function(Asset : string) : {Instance?}
 		return game:GetObjects(Asset)
 	end
 end
@@ -142,6 +142,8 @@ const Require = function(path : string,Link : string) : {any}?
 	end
 end
 
+Env.Require = Require
+
 const Rbxm = function(Config : Rbxm_Config) : {Instance?}
 	local path = Config.path
 	assert(path,'File Path For FileSystem.Rbxm Is Missing')
@@ -160,7 +162,7 @@ const Rbxm = function(Config : Rbxm_Config) : {Instance?}
 		const Website = Url(Link)
 
 		const Data = Website and httpget(Link) or Link
-		assert(Data and Data ~= '',`Failed To Get Data {Website and `From {Link}` or ''}`)
+		assert(Data and Data ~= '',Website and `Failed To Get Data From {Link}` or `Invalid RBXM Data`)
 		
 		WriteFile({
 			path = path,
@@ -168,7 +170,7 @@ const Rbxm = function(Config : Rbxm_Config) : {Instance?}
 		})
 	end
 
-	const Objects = getobjects(getcustomasset(path))
+	const Objects = GetObjects(getcustomasset(path))
 
 	if #Objects <= 0 then
 		warn(`Couldn't Load Rbxm {path}\nYour File Could Be Broken`)
@@ -187,8 +189,6 @@ const Rbxm = function(Config : Rbxm_Config) : {Instance?}
 
 	return One and Objects[1] or Objects
 end
-
-getgenv().Require = Require
 
 return {
 	writefile = WriteFile,
